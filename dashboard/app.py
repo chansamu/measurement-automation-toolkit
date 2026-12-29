@@ -1,3 +1,4 @@
+import time
 
 import streamlit as st
 
@@ -28,6 +29,7 @@ def start_measurement():
 
     try:
         controller.start_session()
+
         st.session_state.measurement_active = True
         st.session_state.measurement_error = None
         st.session_state.measurement_success = None
@@ -45,8 +47,10 @@ def stop_measurement():
 
     try:
         controller.stop_session()
+
         st.session_state.measurement_active = False
         st.session_state.measurement_error = None
+        st.session_state.automatic_success = None
 
         st.session_state.simulate_failure_checkbox = False
         controller.device.simulate_failure = False
@@ -72,31 +76,22 @@ def take_measurement():
         controller.device.simulate_failure = False
 
 
-def run_automatic_measurement():
+def start_automatic_measurement():
     controller = st.session_state.controller
 
-    reading_count = st.session_state.reading_count_input
-    interval_seconds = st.session_state.interval_input
-
     try:
-        readings = controller.run_automatic_measurement(
-            reading_count=reading_count,
-            interval_seconds=interval_seconds,
+        controller.start_automatic_measurement(
+            reading_count=st.session_state.reading_count_input,
+            interval_seconds=st.session_state.interval_input,
         )
 
+        st.session_state.next_automatic_reading_at = time.monotonic()
         st.session_state.measurement_error = None
         st.session_state.measurement_success = None
-        st.session_state.automatic_success = (
-            f"Automatic measurement completed! "
-            f"{len(readings)} readings collected."
-        )
+        st.session_state.automatic_success = None
 
     except (RuntimeError, ValueError) as error:
         st.session_state.measurement_error = str(error)
-        st.session_state.automatic_success = None
-
-        st.session_state.simulate_failure_checkbox = False
-        controller.device.simulate_failure = False
 
 
 # Initialize application components
@@ -135,6 +130,9 @@ if "reading_count_input" not in st.session_state:
 
 if "interval_input" not in st.session_state:
     st.session_state.interval_input = 1.0
+
+if "next_automatic_reading_at" not in st.session_state:
+    st.session_state.next_automatic_reading_at = 0.0
 
 
 controller = st.session_state.controller
@@ -198,7 +196,10 @@ st.header("Manual Measurement")
 
 st.button(
     "Take Measurement",
-    disabled=not st.session_state.measurement_active,
+    disabled=(
+        not st.session_state.measurement_active
+        or controller.automatic_measurement_active
+    ),
     use_container_width=True,
     on_click=take_measurement,
 )
@@ -221,7 +222,10 @@ with col1:
         max_value=1000,
         step=1,
         key="reading_count_input",
-        disabled=not st.session_state.measurement_active,
+        disabled=(
+            not st.session_state.measurement_active
+            or controller.automatic_measurement_active
+        ),
     )
 
 with col2:
@@ -231,18 +235,98 @@ with col2:
         max_value=3600.0,
         step=0.5,
         key="interval_input",
-        disabled=not st.session_state.measurement_active,
+        disabled=(
+            not st.session_state.measurement_active
+            or controller.automatic_measurement_active
+        ),
     )
 
 st.button(
     "Run Automatic Measurement",
-    disabled=not st.session_state.measurement_active,
+    disabled=(
+        not st.session_state.measurement_active
+        or controller.automatic_measurement_active
+    ),
     use_container_width=True,
-    on_click=run_automatic_measurement,
+    on_click=start_automatic_measurement,
 )
 
-if st.session_state.automatic_success:
-    st.success(st.session_state.automatic_success)
+
+@st.fragment(run_every=0.2)
+def automatic_measurement_panel():
+
+    controller = st.session_state.controller
+
+    if controller.automatic_measurement_active:
+
+        current_time = time.monotonic()
+
+        if current_time >= st.session_state.next_automatic_reading_at:
+
+            try:
+                controller.take_automatic_measurement_step()
+
+                st.session_state.next_automatic_reading_at = (
+                    time.monotonic()
+                    + controller.automatic_measurement_interval
+                )
+
+            except RuntimeError as error:
+                st.session_state.measurement_error = str(error)
+                st.session_state.automatic_success = None
+                st.session_state.measurement_success = None
+
+                controller.device.simulate_failure = False
+
+                st.rerun()
+
+        completed = controller.automatic_measurement_completed
+        target = controller.automatic_measurement_target
+
+        progress = completed / target if target > 0 else 0.0
+
+        st.progress(
+            progress,
+            text=f"Measurement progress: {completed} / {target}",
+        )
+
+        if controller.automatic_measurement_active:
+
+            st.info("Automatic measurement is running.")
+
+            if st.button(
+                "Stop Automatic Measurement",
+                use_container_width=True,
+                key="stop_automatic_measurement",
+            ):
+                controller.stop_automatic_measurement()
+
+                st.session_state.automatic_success = (
+                    f"Measurement stopped. "
+                    f"{controller.automatic_measurement_completed} "
+                    f"readings collected."
+                )
+
+                st.rerun(scope="fragment")
+
+        else:
+            if st.session_state.measurement_error:
+                st.error(st.session_state.measurement_error)
+
+            else:
+                st.session_state.automatic_success = (
+                    f"Automatic measurement completed! "
+                    f"{completed} readings collected."
+                )
+
+                st.success(st.session_state.automatic_success)
+                st.rerun()
+
+    elif st.session_state.automatic_success:
+        st.success(st.session_state.automatic_success)
+
+
+automatic_measurement_panel()
 
 
 # Latest Reading
@@ -372,4 +456,3 @@ if controller.readings:
 
 else:
     st.info("No data available for validation.")
-

@@ -19,6 +19,12 @@ class MeasurementController:
         self.current_session = None
         self.readings = []
 
+        # Automatic measurement state
+        self.automatic_measurement_active = False
+        self.automatic_measurement_target = 0
+        self.automatic_measurement_completed = 0
+        self.automatic_measurement_interval = 0.0
+
     def start_session(self) -> MeasurementSession:
         if self.current_session is not None:
             raise RuntimeError("A measurement session is already active.")
@@ -59,6 +65,72 @@ class MeasurementController:
         except RuntimeError as error:
             self.logger.error(f"Measurement failed: {error}")
             raise
+
+    def start_automatic_measurement(
+        self,
+        reading_count: int,
+        interval_seconds: float,
+    ) -> None:
+
+        if self.current_session is None:
+            raise RuntimeError("No active measurement session.")
+
+        if self.automatic_measurement_active:
+            raise RuntimeError("Automatic measurement is already running.")
+
+        if reading_count <= 0:
+            raise ValueError("Reading count must be greater than zero.")
+
+        if interval_seconds < 0:
+            raise ValueError("Measurement interval cannot be negative.")
+
+        self.automatic_measurement_target = reading_count
+        self.automatic_measurement_completed = 0
+        self.automatic_measurement_interval = interval_seconds
+        self.automatic_measurement_active = True
+
+        self.logger.info(
+            f"Automatic measurement started: "
+            f"{reading_count} readings, "
+            f"{interval_seconds} second interval"
+        )
+
+    def take_automatic_measurement_step(
+        self,
+    ) -> MeasurementReading | None:
+
+        if not self.automatic_measurement_active:
+            return None
+
+        try:
+            reading = self.take_reading()
+            self.automatic_measurement_completed += 1
+
+            if (
+                self.automatic_measurement_completed
+                >= self.automatic_measurement_target
+            ):
+                self.automatic_measurement_active = False
+
+                self.logger.info(
+                    "Automatic measurement completed: "
+                    f"{self.automatic_measurement_completed} readings"
+                )
+
+            return reading
+
+        except RuntimeError:
+            self.automatic_measurement_active = False
+            raise
+
+    def stop_automatic_measurement(self) -> None:
+        if self.automatic_measurement_active:
+            self.automatic_measurement_active = False
+
+            self.logger.info(
+                "Automatic measurement stopped by user: "
+                f"{self.automatic_measurement_completed} readings completed"
+            )
 
     def run_automatic_measurement(
         self,
@@ -102,6 +174,7 @@ class MeasurementController:
         if self.current_session is None:
             raise RuntimeError("No active measurement session.")
 
+        self.stop_automatic_measurement()
         self.device.disconnect()
 
         self.current_session.ended_at = datetime.now()
@@ -114,3 +187,4 @@ class MeasurementController:
         )
 
         return completed_session
+
