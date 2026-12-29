@@ -1,6 +1,12 @@
 
 import streamlit as st
 
+st.set_page_config(
+    page_title="Measurement Automation Toolkit",
+    page_icon="📊",
+    layout="wide",
+)
+
 from measurement_toolkit.device_simulator import SimulatedDevice
 from measurement_toolkit.controller import MeasurementController
 from measurement_toolkit.data_processor import DataProcessor
@@ -24,6 +30,8 @@ def start_measurement():
         controller.start_session()
         st.session_state.measurement_active = True
         st.session_state.measurement_error = None
+        st.session_state.measurement_success = None
+        st.session_state.automatic_success = None
 
         st.session_state.simulate_failure_checkbox = False
         controller.device.simulate_failure = False
@@ -60,8 +68,33 @@ def take_measurement():
 
     except RuntimeError as error:
         st.session_state.measurement_error = str(error)
+        st.session_state.simulate_failure_checkbox = False
+        controller.device.simulate_failure = False
 
-        # Reset the one-shot failure setting
+
+def run_automatic_measurement():
+    controller = st.session_state.controller
+
+    reading_count = st.session_state.reading_count_input
+    interval_seconds = st.session_state.interval_input
+
+    try:
+        readings = controller.run_automatic_measurement(
+            reading_count=reading_count,
+            interval_seconds=interval_seconds,
+        )
+
+        st.session_state.measurement_error = None
+        st.session_state.measurement_success = None
+        st.session_state.automatic_success = (
+            f"Automatic measurement completed! "
+            f"{len(readings)} readings collected."
+        )
+
+    except (RuntimeError, ValueError) as error:
+        st.session_state.measurement_error = str(error)
+        st.session_state.automatic_success = None
+
         st.session_state.simulate_failure_checkbox = False
         controller.device.simulate_failure = False
 
@@ -91,20 +124,23 @@ if "measurement_error" not in st.session_state:
 if "measurement_success" not in st.session_state:
     st.session_state.measurement_success = None
 
+if "automatic_success" not in st.session_state:
+    st.session_state.automatic_success = None
+
 if "simulate_failure_checkbox" not in st.session_state:
     st.session_state.simulate_failure_checkbox = False
+
+if "reading_count_input" not in st.session_state:
+    st.session_state.reading_count_input = 10
+
+if "interval_input" not in st.session_state:
+    st.session_state.interval_input = 1.0
 
 
 controller = st.session_state.controller
 
 
 # Page title
-
-st.set_page_config(
-    page_title="Measurement Automation Toolkit",
-    page_icon="📊",
-    layout="wide",
-)
 
 st.title("Measurement Automation Toolkit")
 
@@ -129,14 +165,12 @@ if device_status == "error":
 if st.session_state.measurement_error:
     st.error(st.session_state.measurement_error)
 
-
 st.checkbox(
     "Simulate device failure on next reading",
     key="simulate_failure_checkbox",
     disabled=not st.session_state.measurement_active,
     on_change=update_failure_setting,
 )
-
 
 col1, col2 = st.columns(2)
 
@@ -157,10 +191,10 @@ with col2:
     )
 
 
-# Measurement
+# Manual Measurement
 
 st.divider()
-st.header("Measurement")
+st.header("Manual Measurement")
 
 st.button(
     "Take Measurement",
@@ -172,12 +206,48 @@ st.button(
 if st.session_state.measurement_success:
     st.success(st.session_state.measurement_success)
 
-if st.session_state.measurement_error:
-    st.error(st.session_state.measurement_error)
+
+# Automatic Measurement
+
+st.divider()
+st.header("Automatic Measurement")
+
+col1, col2 = st.columns(2)
+
+with col1:
+    st.number_input(
+        "Number of readings",
+        min_value=1,
+        max_value=1000,
+        step=1,
+        key="reading_count_input",
+        disabled=not st.session_state.measurement_active,
+    )
+
+with col2:
+    st.number_input(
+        "Interval between readings (seconds)",
+        min_value=0.0,
+        max_value=3600.0,
+        step=0.5,
+        key="interval_input",
+        disabled=not st.session_state.measurement_active,
+    )
+
+st.button(
+    "Run Automatic Measurement",
+    disabled=not st.session_state.measurement_active,
+    use_container_width=True,
+    on_click=run_automatic_measurement,
+)
+
+if st.session_state.automatic_success:
+    st.success(st.session_state.automatic_success)
 
 
 # Latest Reading
 
+st.divider()
 st.subheader("Latest Reading")
 
 if controller.readings:
@@ -289,6 +359,7 @@ if controller.readings:
     )
 
     if validation_errors:
+
         st.error(
             f"Found {len(validation_errors)} data quality issue(s)."
         )

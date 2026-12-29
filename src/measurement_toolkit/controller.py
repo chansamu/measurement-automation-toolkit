@@ -1,4 +1,5 @@
 
+import time
 from datetime import datetime
 from uuid import uuid4
 
@@ -30,10 +31,11 @@ class MeasurementController:
         )
 
         self.current_session = session
+        self.readings = []
+
         self.logger.info(
             f"Measurement session started: {session.session_id}"
         )
-        self.readings = []
 
         return session
 
@@ -55,10 +57,46 @@ class MeasurementController:
             return reading
 
         except RuntimeError as error:
-            self.logger.error(
-                f"Measurement failed: {error}"
-            )
+            self.logger.error(f"Measurement failed: {error}")
             raise
+
+    def run_automatic_measurement(
+        self,
+        reading_count: int,
+        interval_seconds: float,
+    ) -> list[MeasurementReading]:
+
+        if self.current_session is None:
+            raise RuntimeError("No active measurement session.")
+
+        if reading_count <= 0:
+            raise ValueError("Reading count must be greater than zero.")
+
+        if interval_seconds < 0:
+            raise ValueError("Measurement interval cannot be negative.")
+
+        collected_readings = []
+
+        self.logger.info(
+            f"Automatic measurement started: "
+            f"{reading_count} readings, "
+            f"{interval_seconds} second interval"
+        )
+
+        for index in range(reading_count):
+
+            reading = self.take_reading()
+            collected_readings.append(reading)
+
+            if index < reading_count - 1:
+                time.sleep(interval_seconds)
+
+        self.logger.info(
+            f"Automatic measurement completed: "
+            f"{len(collected_readings)} readings"
+        )
+
+        return collected_readings
 
     def stop_session(self) -> MeasurementSession:
         if self.current_session is None:
@@ -71,8 +109,8 @@ class MeasurementController:
         self.current_session = None
 
         self.logger.info(
-            f"Measurement session stopped: {completed_session.session_id}"
+            f"Measurement session stopped: "
+            f"{completed_session.session_id}"
         )
 
         return completed_session
-
