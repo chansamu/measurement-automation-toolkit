@@ -7,6 +7,7 @@ from measurement_toolkit.device_interface import MeasurementDevice
 from measurement_toolkit.models import (
     MeasurementSession,
     MeasurementReading,
+    DeviceStatus,
 )
 from measurement_toolkit.logger import setup_logger
 
@@ -175,7 +176,14 @@ class MeasurementController:
             raise RuntimeError("No active measurement session.")
 
         self.stop_automatic_measurement()
-        self.device.disconnect()
+
+        if self.device.status == DeviceStatus.ERROR:
+            self.device.reset()
+            self.logger.warning(
+                "Device reset after measurement failure."
+            )
+        else:
+            self.device.disconnect()
 
         self.current_session.ended_at = datetime.now()
         completed_session = self.current_session

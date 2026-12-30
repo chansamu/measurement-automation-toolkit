@@ -27,11 +27,21 @@ class SimulatedDevice:
         self.status = DeviceStatus.CONNECTED
 
     def disconnect(self) -> None:
-        if self.status == DeviceStatus.MEASURING:
+        if self.status != DeviceStatus.CONNECTED:
             raise DeviceStateError(
-                "Cannot disconnect while measuring."
+                "Only a connected device can be disconnected. "
+                "Reset the device first if it is in an error state."
             )
 
+        self.status = DeviceStatus.DISCONNECTED
+
+    def reset(self) -> None:
+        if self.status != DeviceStatus.ERROR:
+            raise DeviceStateError(
+                "Only a device in ERROR state can be reset."
+            )
+
+        self.simulate_failure = False
         self.status = DeviceStatus.DISCONNECTED
 
     def read_measurement(self, session_id: str) -> MeasurementReading:

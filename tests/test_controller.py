@@ -80,3 +80,27 @@ def test_controller_handles_device_failure():
 
     assert controller.device.status == DeviceStatus.DISCONNECTED
     assert controller.current_session is None
+
+
+def test_controller_can_start_new_session_after_device_failure():
+    controller = create_controller()
+    controller.start_session()
+
+    controller.device.simulate_failure = True
+
+    with pytest.raises(RuntimeError):
+        controller.take_reading()
+
+    controller.stop_session()
+
+    assert controller.device.status == DeviceStatus.DISCONNECTED
+    assert controller.device.simulate_failure is False
+
+    new_session = controller.start_session()
+    reading = controller.take_reading()
+
+    assert reading.session_id == new_session.session_id
+    assert len(controller.readings) == 1
+    assert controller.device.status == DeviceStatus.CONNECTED
+
+    controller.stop_session()
