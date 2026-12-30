@@ -1,9 +1,9 @@
 import pandas as pd
 import pytest
 
-from measurement_toolkit.device_simulator import SimulatedDevice
 from measurement_toolkit.controller import MeasurementController
 from measurement_toolkit.data_exporter import DataExporter
+from measurement_toolkit.device_simulator import SimulatedDevice
 
 
 def test_export_csv(tmp_path):

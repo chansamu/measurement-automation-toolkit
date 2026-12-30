@@ -8,12 +8,11 @@ st.set_page_config(
     layout="wide",
 )
 
-from measurement_toolkit.device_simulator import SimulatedDevice
 from measurement_toolkit.controller import MeasurementController
-from measurement_toolkit.data_processor import DataProcessor
-from measurement_toolkit.validator import DataValidator
 from measurement_toolkit.data_exporter import DataExporter
-
+from measurement_toolkit.data_processor import DataProcessor
+from measurement_toolkit.device_simulator import SimulatedDevice
+from measurement_toolkit.validator import DataValidator
 
 # Callback functions
 

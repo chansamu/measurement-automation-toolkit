@@ -1,7 +1,7 @@
 import pytest
 
-from measurement_toolkit.device_simulator import SimulatedDevice
 from measurement_toolkit.controller import MeasurementController
+from measurement_toolkit.device_simulator import SimulatedDevice
 from measurement_toolkit.models import DeviceStatus
 
 

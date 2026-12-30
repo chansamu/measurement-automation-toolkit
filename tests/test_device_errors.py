@@ -1,11 +1,11 @@
 import pytest
 
 from measurement_toolkit.device_simulator import SimulatedDevice
-from measurement_toolkit.models import DeviceStatus
 from measurement_toolkit.exceptions import (
-    DeviceStateError,
     DeviceMeasurementError,
+    DeviceStateError,
 )
+from measurement_toolkit.models import DeviceStatus
 
 
 def test_connect_rejects_already_connected_device():

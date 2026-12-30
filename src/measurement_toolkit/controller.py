@@ -4,12 +4,12 @@ from datetime import datetime
 from uuid import uuid4
 
 from measurement_toolkit.device_interface import MeasurementDevice
-from measurement_toolkit.models import (
-    MeasurementSession,
-    MeasurementReading,
-    DeviceStatus,
-)
 from measurement_toolkit.logger import setup_logger
+from measurement_toolkit.models import (
+    DeviceStatus,
+    MeasurementReading,
+    MeasurementSession,
+)
 
 
 class MeasurementController:

@@ -1,13 +1,13 @@
 import random
 from datetime import datetime
 
+from measurement_toolkit.exceptions import (
+    DeviceMeasurementError,
+    DeviceStateError,
+)
 from measurement_toolkit.models import (
     DeviceStatus,
     MeasurementReading,
-)
-from measurement_toolkit.exceptions import (
-    DeviceStateError,
-    DeviceMeasurementError,
 )
 
 
