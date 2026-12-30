@@ -329,6 +329,54 @@ def automatic_measurement_panel():
 automatic_measurement_panel()
 
 
+# Real-time Measurement Visualization
+
+st.divider()
+st.header("Real-time Measurement Trends")
+
+
+@st.fragment(run_every=0.5)
+def measurement_charts():
+
+    controller = st.session_state.controller
+
+    if not controller.readings:
+        st.info("Charts will appear when measurements are collected.")
+        return
+
+    dataframe = st.session_state.data_processor.to_dataframe(
+        controller.readings
+    )
+
+    chart_data = dataframe.set_index("reading_id")
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        st.caption("Temperature (°C)")
+        st.line_chart(
+            chart_data[["temperature"]],
+            height=250,
+        )
+
+    with col2:
+        st.caption("Pressure")
+        st.line_chart(
+            chart_data[["pressure"]],
+            height=250,
+        )
+
+    with col3:
+        st.caption("Intensity")
+        st.line_chart(
+            chart_data[["intensity"]],
+            height=250,
+        )
+
+
+measurement_charts()
+
+
 # Latest Reading
 
 st.divider()
