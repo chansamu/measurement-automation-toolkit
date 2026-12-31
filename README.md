@@ -1,3 +1,7 @@
+[🚀 Live Demo](https://measurement-automation-toolkit-dxcuhpk68yfyp6gqsucnc9.streamlit.app/)
+
+Try the interactive dashboard directly in your browser. No installation required.
+
 # Measurement Automation Toolkit
 
 A Python-based software prototype for automated measurement control, data collection, validation, visualization, and export.
