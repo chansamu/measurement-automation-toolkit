@@ -1,4 +1,3 @@
-
 import time
 from datetime import datetime
 from uuid import uuid4
@@ -142,6 +141,11 @@ class MeasurementController:
         if self.current_session is None:
             raise RuntimeError("No active measurement session.")
 
+        if self.automatic_measurement_active:
+            raise RuntimeError(
+                "Another automatic measurement is already running."
+            )
+
         if reading_count <= 0:
             raise ValueError("Reading count must be greater than zero.")
 
@@ -156,13 +160,21 @@ class MeasurementController:
             f"{interval_seconds} second interval"
         )
 
-        for index in range(reading_count):
+        try:
+            for index in range(reading_count):
 
-            reading = self.take_reading()
-            collected_readings.append(reading)
+                reading = self.take_reading()
+                collected_readings.append(reading)
 
-            if index < reading_count - 1:
-                time.sleep(interval_seconds)
+                if index < reading_count - 1:
+                    time.sleep(interval_seconds)
+
+        except RuntimeError:
+            self.automatic_measurement_active = False
+            self.logger.warning(
+                "Automatic measurement stopped due to an error."
+            )
+            raise
 
         self.logger.info(
             f"Automatic measurement completed: "
@@ -179,11 +191,19 @@ class MeasurementController:
 
         if self.device.status == DeviceStatus.ERROR:
             self.device.reset()
+
             self.logger.warning(
                 "Device reset after measurement failure."
             )
-        else:
+
+        elif self.device.status == DeviceStatus.CONNECTED:
             self.device.disconnect()
+
+        else:
+            raise RuntimeError(
+                "Cannot stop session while device is in "
+                f"{self.device.status.value} state."
+            )
 
         self.current_session.ended_at = datetime.now()
         completed_session = self.current_session
@@ -195,4 +215,3 @@ class MeasurementController:
         )
 
         return completed_session
-

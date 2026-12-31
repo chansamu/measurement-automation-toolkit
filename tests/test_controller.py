@@ -104,3 +104,49 @@ def test_controller_can_start_new_session_after_device_failure():
     assert controller.device.status == DeviceStatus.CONNECTED
 
     controller.stop_session()
+
+
+@pytest.mark.parametrize(
+    "invalid_status",
+    [DeviceStatus.DISCONNECTED, DeviceStatus.MEASURING],
+)
+def test_stop_session_rejects_invalid_device_state(invalid_status):
+    controller = create_controller()
+    controller.start_session()
+
+    controller.device.status = invalid_status
+
+    with pytest.raises(
+        RuntimeError,
+        match="Cannot stop session while device is in",
+    ):
+        controller.stop_session()
+
+    assert controller.current_session is not None
+    assert controller.device.status == invalid_status
+
+
+def test_blocking_automatic_measurement_stops_after_device_failure():
+    controller = create_controller()
+    controller.start_session()
+
+    controller.device.simulate_failure = True
+
+    with pytest.raises(
+        RuntimeError,
+        match="Simulated device measurement failure",
+    ):
+        controller.run_automatic_measurement(
+            reading_count=3,
+            interval_seconds=0,
+        )
+
+    assert controller.automatic_measurement_active is False
+    assert controller.readings == []
+    assert controller.current_session is not None
+    assert controller.device.status == DeviceStatus.ERROR
+
+    controller.stop_session()
+
+    assert controller.current_session is None
+    assert controller.device.status == DeviceStatus.DISCONNECTED

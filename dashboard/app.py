@@ -1,4 +1,5 @@
 import time
+from datetime import datetime
 
 import streamlit as st
 
@@ -462,9 +463,11 @@ st.header("Export Measurement Data")
 
 if controller.readings:
 
-    csv_data = st.session_state.data_processor.to_dataframe(
+    dataframe = st.session_state.data_processor.to_dataframe(
         controller.readings
-    ).to_csv(index=False).encode("utf-8")
+    )
+
+    csv_data = dataframe.to_csv(index=False).encode("utf-8")
 
     st.download_button(
         label="Download CSV",
@@ -473,6 +476,27 @@ if controller.readings:
         mime="text/csv",
         use_container_width=True,
     )
+
+    if st.button(
+        "Save CSV to Project",
+        use_container_width=True,
+    ):
+        try:
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+            output_path = (
+                f"data/measurement_results_{timestamp}.csv"
+            )
+
+            saved_file = st.session_state.exporter.export_csv(
+                controller.readings,
+                output_path,
+            )
+
+            st.success(f"Measurement data saved to: {saved_file}")
+
+        except (OSError, ValueError) as error:
+            st.error(f"Could not save measurement data: {error}")
 
 else:
     st.info("Collect measurements before exporting data.")

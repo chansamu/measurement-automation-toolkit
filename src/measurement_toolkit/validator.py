@@ -1,3 +1,5 @@
+import math
+
 from measurement_toolkit.models import MeasurementReading
 
 
@@ -5,7 +7,6 @@ class DataValidator:
 
     def validate(self, readings: list[MeasurementReading]) -> list[str]:
         errors = []
-
         seen_ids = set()
 
         for reading in readings:
@@ -17,20 +18,32 @@ class DataValidator:
 
             seen_ids.add(reading.reading_id)
 
-            if reading.temperature < 20.0 or reading.temperature > 30.0:
+            if (
+                not isinstance(reading.session_id, str)
+                or not reading.session_id.strip()
+            ):
                 errors.append(
-                    f"Temperature out of range: {reading.temperature}"
+                    f"Missing or invalid session ID for reading: "
+                    f"{reading.reading_id}"
                 )
 
-            if reading.pressure < 95.0 or reading.pressure > 105.0:
-                errors.append(
-                    f"Pressure out of range: {reading.pressure}"
-                )
+            measurements = {
+                "Temperature": (reading.temperature, 20.0, 30.0),
+                "Pressure": (reading.pressure, 95.0, 105.0),
+                "Intensity": (reading.intensity, 0.0, 100.0),
+            }
 
-            if reading.intensity < 0.0 or reading.intensity > 100.0:
-                errors.append(
-                    f"Intensity out of range: {reading.intensity}"
-                )
+            for name, (value, minimum, maximum) in measurements.items():
+
+                if not math.isfinite(value):
+                    errors.append(
+                        f"{name} is not finite: {value}"
+                    )
+
+                elif value < minimum or value > maximum:
+                    errors.append(
+                        f"{name} out of range: {value}"
+                    )
 
             if reading.timestamp is None:
                 errors.append(
